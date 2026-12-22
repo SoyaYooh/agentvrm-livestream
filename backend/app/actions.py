@@ -1,92 +1,42 @@
-"""事件 -> 数字人行为。
+"""动作映射：把事件类型翻译成主播的动作、情绪与优先级。"""
+from __future__ import annotations
 
-映射关系由 abilities 模块的绑定配置驱动（后台可改），这里只负责把事件翻译成 Reaction。
-"""
-from dataclasses import dataclass
-
-from . import abilities
 from .models import Event, EventType
 
 
-@dataclass
 class Reaction:
-    kind: str              # speak=要说话 / act=只做动作 / emote=只做表情
-    action: str = "idle"
-    emotion: str = "neutral"
-    text: str = ""
-    prompt: str = ""
-    priority: int = 5
-    user_name: str = ""
-    source_type: str = ""
-    event: Event | None = None
+    __slots__ = ("kind", "action", "emotion", "priority", "prompt", "user_name", "text", "event", "source_type")
+
+    def __init__(self, kind: str, action: str, emotion: str, priority: int, prompt: str = "", user_name: str = "", text: str = "", event: Event | None = None, source_type: str = "") -> None:
+        self.kind = kind
+        self.action = action
+        self.emotion = emotion
+        self.priority = priority
+        self.prompt = prompt
+        self.user_name = user_name
+        self.text = text
+        self.event = event
+        self.source_type = source_type
 
     def summary(self) -> str:
-        return f"[{self.priority}] {self.kind}/{self.action}/{self.emotion} {self.text[:18]}"
+        return f"[{self.kind}] action={self.action} emotion={self.emotion} priority={self.priority}"
 
 
-def _format(tpl: str, ev: Event) -> str:
-    name = ev.user_name or "宝子"
-    return (
-        (tpl or "")
-        .replace("{name}", name)
-        .replace("{user}", name)
-        .replace("{gift}", ev.gift_name or "礼物")
-    )
-
-
-def _from_binding(key: str, ev: Event) -> Reaction | None:
-    cfg = abilities.load_bindings().events.get(key)
-    if not cfg or cfg.disabled:
-        return None
-    return Reaction(
-        kind="speak" if cfg.speak else "act",
-        action=abilities.action_for(cfg.ability),
-        emotion=cfg.emotion,
-        text=_format(cfg.text, ev),
-        priority=cfg.priority,
-        user_name=ev.user_name,
-        source_type=ev.type.value,
-        event=ev,
-    )
-
-
-def gift_reaction(ev: Event) -> Reaction | None:
-    return _from_binding("gift", ev)
-
-
-def enter_reaction(ev: Event) -> Reaction | None:
-    return _from_binding("enter", ev)
-
-
-def follow_reaction(ev: Event) -> Reaction | None:
-    return _from_binding("follow", ev)
-
-
-def share_reaction(ev: Event) -> Reaction | None:
-    return _from_binding("share", ev)
-
-
-def like_reaction(ev: Event) -> Reaction | None:
-    return _from_binding("like", ev)
-
-
-def comment_reaction(ev: Event) -> Reaction | None:
-    """弹幕：先跑关键词规则，命中就用指定技能；否则返回 None 让编排层交给 LLM 处理。"""
-    if not ev.content:
-        return None
-    text = ev.content.strip()
-    for rule in abilities.load_bindings().rules:
-        if rule.keyword and rule.keyword in text:
-            skill = abilities.find_by_id(rule.ability)
-            return Reaction(
-                kind="speak",
-                action=skill.action if skill else "talk",
-                emotion="fun" if "舞" in rule.keyword or "跳" in rule.keyword else "happy",
-                text="",
-                prompt=text,
-                priority=5,
-                user_name=ev.user_name,
-                source_type=ev.type.value,
-                event=ev,
-            )
-    return None  # 交给 Agent
+def build_reaction(event: Event) -> Reaction | None:
+    name = event.user_name or "观众"
+    if event.type == EventType.COMMENT:
+        return Reaction("chat", "talk", "neutral", 5, event.content, name, event=event, source_type="弹幕")
+    if event.type == EventType.GIFT:
+        value = event.gift_value
+        if value >= 1000:
+            return Reaction("chat", "bow_deep", "excited", 10, f"感谢{name}的豪华礼物{event.gift_name}，太破费了！", name, event=event, source_type="豪华礼物")
+        if value >= 100:
+            return Reaction("chat", "heart", "happy", 8, f"谢谢{name}送的{event.gift_name}，爱你哟～", name, event=event, source_type="大礼物")
+        return Reaction("chat", "wave", "happy", 6, f"谢谢{name}的{event.gift_name}，么么哒！", name, event=event, source_type="小礼物")
+    if event.type == EventType.FOLLOW:
+        return Reaction("chat", "wave", "happy", 7, f"欢迎{name}关注，以后常来玩呀！", name, event=event, source_type="关注")
+    if event.type == EventType.ENTER:
+        return Reaction("act", "wave", "happy", 2, event=event, source_type="进场")
+    if event.type == EventType.LIKE:
+        return Reaction("act", "heart", "happy", 1, event=event, source_type="点赞")
+    return None
