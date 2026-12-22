@@ -1450,4 +1450,861 @@ function showVRMADetail(card: HTMLElement, item: VRMAItem) {
       <span class="meta-row"><span class="meta-label">状态</span><span>${item.bound ? `✓ ${escapeHtml(item.file || '已绑定')}` : '未绑定 VRMA，使用程序化姿势'}</span></span>
       <span class="meta-row"><span class="meta-label">循环</span><span>${item.loop ? '是' : '否'}</span></span>
     </div>
-    ${item.url ? `<video class="detail-preview" src="${item.url}
+    ${item.url ? `<video class="detail-preview" src="${item.url}" muted autoplay loop playsinline></video>` : ''}
+    ${item.bound ? `<button class="detail-del" data-vrma-del="${escapeHtml(item.action)}" type="button">解绑</button>` : ''}
+  `
+  detail.hidden = false
+
+  // 定位：卡片右侧，不超出视窗
+  const cardRight = rect.right - container.left
+  const cardTop = rect.top - container.top
+  const left = Math.min(cardRight + 12, container.width - 300 - 16)
+  const top = Math.max(0, Math.min(cardTop, container.height - detail.offsetHeight - 16))
+  detail.style.left = `${left}px`
+  detail.style.top = `${top}px`
+}
+
+async function handleVRMAClick(event: MouseEvent) {
+  const delBtn = (event.target as HTMLElement).closest<HTMLElement>('[data-vrma-del]')
+  if (delBtn) {
+    event.stopPropagation()
+    const action = delBtn.dataset.vrmaDel!
+    if (!confirm(`解绑动作「${action}」的 VRMA？文件会一起删掉。`)) return
+    const data = await fetch(`/api/vrmas/${encodeURIComponent(action)}`, { method: 'DELETE' }).then((r) => r.json())
+    if (data.ok) {
+      updateVRMAState(data)
+      renderVRMA()
+      $('#vrmaDetail').hidden = true
+      showToast('已解绑', 'ok')
+    } else {
+      showToast('解绑失败', 'err')
+    }
+    return
+  }
+  // 点卡片本体 → 编辑
+  const card = (event.target as HTMLElement).closest<HTMLElement>('.vrma-card')
+  if (!card) return
+  const item = findItem(card.dataset.action || '')
+  if (item) openVRMAEditor(item)
+}
+
+async function loadVRMA(category?: string) {
+  try {
+    const params = new URLSearchParams({
+      page: String(vrmaPage),
+      page_size: String(vrmaPageSize),
+    })
+    if (vrmaSearch) params.set('search', vrmaSearch)
+    if (category) params.set('category', category)
+    const data = await fetch(`/api/vrmas?${params}`).then((r) => r.json())
+    updateVRMAState(data)
+    renderVRMA()
+  } catch {
+    showToast('动作模板加载失败', 'err')
+  }
+}
+
+/** 从 API 响应更新 VRMA 状态 */
+function updateVRMAState(data: { categories?: VRMAGroup[]; total?: number; total_pages?: number; page?: number }) {
+  vrmaGroups = (data.categories || []).map((g) => ({
+    ...g,
+    total: g.total ?? g.items.length,
+  }))
+  vrmaTotal = data.total ?? 0
+  vrmaTotalPages = data.total_pages ?? 1
+  if (data.page) vrmaPage = data.page
+}
+
+// ---------- 新增 / 编辑弹窗 ----------
+const vrmaModal = $('#vrmaModal')
+/** 空字符串表示新增，否则是正在编辑的动作名 */
+let editingAction = ''
+
+function renderCategoryOptions(current: string) {
+  const set = new Set<string>(['基础动作', '互动动作', '情绪动作', '自定义'])
+  for (const g of vrmaGroups) set.add(g.name)
+  if (current) set.add(current)
+  const select = $('#vrmaNewCategory') as HTMLSelectElement
+  select.innerHTML = Array.from(set)
+    .map((c) => `<option value="${escapeHtml(c)}" ${c === current ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+    .join('')
+}
+
+function openVRMAModal() {
+  editingAction = ''
+  const act = $('#vrmaNewAction') as HTMLInputElement
+  const nm = $('#vrmaNewName') as HTMLInputElement
+  const desc = $('#vrmaNewDesc') as HTMLInputElement
+  const f = $('#vrmaNewFile') as HTMLInputElement
+  const loop = $('#vrmaNewLoop') as HTMLInputElement
+  act.value = ''; nm.value = ''; desc.value = ''; f.value = ''
+  act.disabled = false
+  loop.checked = false
+  renderCategoryOptions('自定义')
+  $('#vrmaModalTitle').textContent = '新增技能'
+  $('#vrmaUnbind').hidden = true
+  $('#vrmaResult').textContent = ''
+  vrmaModal.hidden = false
+  act.focus()
+}
+
+function openVRMAEditor(item: VRMAItem) {
+  editingAction = item.action
+  const act = $('#vrmaNewAction') as HTMLInputElement
+  const nm = $('#vrmaNewName') as HTMLInputElement
+  const desc = $('#vrmaNewDesc') as HTMLInputElement
+  const f = $('#vrmaNewFile') as HTMLInputElement
+  const loop = $('#vrmaNewLoop') as HTMLInputElement
+  act.value = item.action
+  act.disabled = true
+  nm.value = item.name
+  desc.value = item.desc || ''
+  f.value = ''
+  loop.checked = item.loop
+  renderCategoryOptions(item.category)
+  $('#vrmaModalTitle').textContent = `编辑技能 · ${item.name}`
+  $('#vrmaUnbind').hidden = !item.bound
+  $('#vrmaResult').textContent = ''
+  vrmaModal.hidden = false
+  nm.focus()
+}
+
+function closeVRMAModal() {
+  vrmaModal.hidden = true
+  editingAction = ''
+}
+
+$('#addVRMA').addEventListener('click', openVRMAModal)
+vrmaModal.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).dataset.closeModal !== undefined || e.target === vrmaModal) closeVRMAModal()
+})
+
+$('#vrmaUnbind').addEventListener('click', async () => {
+  if (!editingAction) return
+  if (!confirm(`解绑动作「${editingAction}」的 VRMA？文件会一起删掉。`)) return
+  const data = await fetch(`/api/vrmas/${encodeURIComponent(editingAction)}`, { method: 'DELETE' }).then((r) => r.json())
+  if (data.ok) {
+    updateVRMAState(data)
+    renderVRMA()
+    closeVRMAModal()
+    showToast('已解绑', 'ok')
+  } else {
+    showToast('解绑失败', 'err')
+  }
+})
+
+$('#vrmaSubmit').addEventListener('click', async () => {
+  const action = ($('#vrmaNewAction') as HTMLInputElement).value.trim()
+  const name = ($('#vrmaNewName') as HTMLInputElement).value.trim() || action
+  const category = ($('#vrmaNewCategory') as HTMLSelectElement).value
+  const desc = ($('#vrmaNewDesc') as HTMLInputElement).value.trim()
+  const loop = ($('#vrmaNewLoop') as HTMLInputElement).checked
+  const fileInput = $('#vrmaNewFile') as HTMLInputElement
+  const file = fileInput.files?.[0]
+  const result = $('#vrmaResult')
+
+  if (!action) { result.textContent = '请填动作标识'; result.className = 'result err'; return }
+  if (!editingAction && !file) { result.textContent = '请选一个 VRMA 文件'; result.className = 'result err'; return }
+
+  const form = new FormData()
+  form.append('action', action)
+  form.append('name', name)
+  form.append('loop', String(loop))
+  form.append('category', category)
+  form.append('desc', desc)
+  if (file) form.append('file', file)
+
+  result.textContent = '保存中…'
+  result.className = 'result'
+  try {
+    const data = await fetch('/api/vrmas/upload', { method: 'POST', body: form }).then((r) => r.json())
+    if (data.ok) {
+      updateVRMAState(data)
+      renderVRMA()
+      closeVRMAModal()
+      showToast(`已保存 ${name}`, 'ok')
+    } else {
+      result.textContent = data.error || '保存失败'
+      result.className = 'result err'
+    }
+  } catch {
+    result.textContent = '保存失败'
+    result.className = 'result err'
+  }
+})
+
+// ---------- 事件绑定 ----------
+let abilityMeta: Ability[] = []
+let bindingEventsMeta: BindingEvent[] = []
+let bindings: Record<string, EventBinding> = {}
+let commentRules: CommentRule[] = []
+
+function defaultBinding(): EventBinding {
+  return { ability: 'talk', emotion: 'happy', speak: true, text: '', priority: 5 }
+}
+
+/** 技能下拉：回话 + 内置技能 + VRMA 动作库（按分类分组） */
+function skillChoices(): { category: string; value: string; label: string; icon: string }[] {
+  const out: { category: string; value: string; label: string; icon: string }[] = []
+  const seen = new Set<string>()
+  const push = (category: string, value: string, label: string, iconName = 'cube') => {
+    if (!value || seen.has(value)) return
+    seen.add(value)
+    out.push({ category, value, label, icon: iconName })
+  }
+  push('回话', 'talk', '回话', 'chat')
+  for (const a of abilityMeta) {
+    if (a.kind === 'speak') continue
+    push('内置动作', a.action || a.id, a.name, a.icon || 'cube')
+  }
+  for (const g of vrmaGroups) for (const it of g.items) push(g.name, it.action, it.name, it.icon || 'cube')
+  return out
+}
+
+function skillOptionsHtml(selected: string): string {
+  const choices = skillChoices()
+  const stale =
+    selected && !choices.some((c) => c.value === selected)
+      ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>`
+      : ''
+  const groups = new Map<string, { value: string; label: string }[]>()
+  for (const c of choices) {
+    const list = groups.get(c.category) || []
+    list.push({ value: c.value, label: c.label })
+    groups.set(c.category, list)
+  }
+  return (
+    stale +
+    Array.from(groups)
+      .map(
+        ([category, list]) =>
+          `<optgroup label="${escapeHtml(category)}">${list
+            .map(
+              (c) =>
+                `<option value="${escapeHtml(c.value)}" ${c.value === selected ? 'selected' : ''}>${escapeHtml(c.label)}</option>`,
+            )
+            .join('')}</optgroup>`,
+      )
+      .join('')
+  )
+}
+
+/** 静默待机已选动作的图标胶囊 */
+function idleChipsHtml(list: string[]): string {
+  const choices = skillChoices()
+  const chips = list
+    .map((action) => {
+      const c = choices.find((x) => x.value === action)
+      return `<span class="idle-chip">
+        ${icon(c?.icon || 'cube', 14)}
+        <span data-idle-label>${escapeHtml(c?.label || action)}</span>
+        <button type="button" data-idle-remove="${escapeHtml(action)}" title="移除">×</button>
+      </span>`
+    })
+    .join('')
+  return `${chips}<button type="button" class="idle-add" data-idle-toggle title="添加动作">+</button>`
+}
+
+/** 静默待机可选动作菜单（按分类，选中打勾） */
+function idleMenuHtml(selected: string[]): string {
+  const groups = new Map<string, { value: string; label: string; icon: string }[]>()
+  for (const c of skillChoices()) {
+    const list = groups.get(c.category) || []
+    list.push(c)
+    groups.set(c.category, list)
+  }
+  return Array.from(groups)
+    .map(
+      ([category, list]) => `<div class="idle-menu-group">
+        <div class="idle-menu-title">${escapeHtml(category)}</div>
+        ${list
+          .map(
+            (c) => `<button type="button" class="idle-menu-item ${selected.includes(c.value) ? 'on' : ''}"
+              data-idle-pick="${escapeHtml(c.value)}">
+              ${icon(c.icon, 14)}
+              <span>${escapeHtml(c.label)}</span>
+              <span class="idle-menu-check">${selected.includes(c.value) ? '✓' : ''}</span>
+            </button>`,
+          )
+          .join('')}
+      </div>`,
+    )
+    .join('')
+}
+
+function refreshIdlePicker(row: HTMLElement) {
+  const list = JSON.parse(row.dataset.idle || '[]') as string[]
+  const chips = row.querySelector('[data-idle-chips]')
+  const menu = row.querySelector('[data-idle-menu]')
+  if (chips) chips.innerHTML = idleChipsHtml(list)
+  if (menu) menu.innerHTML = idleMenuHtml(list)
+}
+
+// 静默待机多选：委托事件只绑定一次
+document.getElementById('bindingList')?.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement
+  const row = target.closest<HTMLElement>('.binding.is-idle')
+  if (!row) return
+  const list = JSON.parse(row.dataset.idle || '[]') as string[]
+
+  const toggle = target.closest('[data-idle-toggle]')
+  if (toggle) {
+    const menu = row.querySelector<HTMLElement>('[data-idle-menu]')
+    if (menu) menu.hidden = !menu.hidden
+    return
+  }
+
+  const pick = target.closest<HTMLElement>('[data-idle-pick]')
+  if (pick && pick.dataset.idlePick) {
+    const action = pick.dataset.idlePick
+    const i = list.indexOf(action)
+    if (i >= 0) list.splice(i, 1)
+    else list.push(action)
+    row.dataset.idle = JSON.stringify(list)
+    refreshIdlePicker(row)
+    return
+  }
+
+  const remove = target.closest<HTMLElement>('[data-idle-remove]')
+  if (remove && remove.dataset.idleRemove) {
+    const i = list.indexOf(remove.dataset.idleRemove)
+    if (i >= 0) list.splice(i, 1)
+    row.dataset.idle = JSON.stringify(list)
+    refreshIdlePicker(row)
+  }
+})
+
+// 点空白关闭菜单
+document.addEventListener('click', (e) => {
+  const target = e.target as HTMLElement
+  if (target.closest('.binding.is-idle')) return
+  document.querySelectorAll<HTMLElement>('[data-idle-menu]').forEach((m) => (m.hidden = true))
+})
+
+function renderBindings() {
+  const box = $('#bindingList')
+  const rows = bindingEventsMeta
+    .map((ev) => ({ ev, cfg: bindings[ev.key] }))
+    .filter((r): r is { ev: BindingEvent; cfg: EventBinding } => Boolean(r.cfg) && !r.cfg!.disabled)
+  if (!rows.length) {
+    box.innerHTML = '<span class="file-empty">还没有绑定，点右上角新增</span>'
+    return
+  }
+  box.innerHTML = rows
+    .map(({ ev, cfg }) => {
+      const locked = Boolean(ev.locked)
+      if (locked) {
+        // 静默待机：可多选动作轮播，不可删除、不回话
+        const idleList = cfg.abilities?.length ? cfg.abilities : [cfg.ability]
+        return `
+      <div class="binding is-idle" data-key="${ev.key}" data-idle='${escapeHtml(JSON.stringify(idleList))}'>
+        <div class="binding-event">${escapeHtml(ev.label)}</div>
+        <div class="idle-picker">
+          <div class="idle-chips" data-idle-chips>${idleChipsHtml(idleList)}</div>
+          <div class="idle-menu" data-idle-menu hidden>${idleMenuHtml(idleList)}</div>
+        </div>
+        <span class="binding-note">多个动作轮播 · 循环 · 不回话</span>
+      </div>`
+      }
+      return `
+      <div class="binding" data-key="${ev.key}">
+        <div class="binding-event">${escapeHtml(ev.label)}</div>
+        <select data-bind-ability>${skillOptionsHtml(cfg.ability)}</select>
+        <input type="text" data-bind-text value="${escapeHtml(cfg.text)}"
+               placeholder="话术，留空由大模型生成" spellcheck="false" />
+        <label class="binding-speak">
+          <input type="checkbox" data-bind-speak ${cfg.speak ? 'checked' : ''} />
+          <span>回话</span>
+        </label>
+        <button class="binding-del" type="button" data-bind-del title="删除绑定">×</button>
+      </div>`
+    })
+    .join('')
+}
+
+function renderRules() {
+  const box = $('#ruleList')
+  if (!commentRules.length) {
+    box.innerHTML = '<span class="file-empty">还没有关键词</span>'
+    return
+  }
+  box.innerHTML = commentRules
+    .map(
+      (r, i) => `
+      <div class="rule" data-rule="${i}">
+        <input class="rule-keyword-input" data-rule-keyword type="text"
+               value="${escapeHtml(r.keyword)}" placeholder="关键词" spellcheck="false" />
+        <span class="rule-arrow">→</span>
+        <select data-rule-ability>${skillOptionsHtml(r.ability)}</select>
+        <button class="rule-del" type="button" data-rule-del="${i}" title="删除">×</button>
+      </div>`,
+    )
+    .join('')
+}
+
+function collectBindings() {
+  const events: Record<string, EventBinding> = {}
+  document.querySelectorAll<HTMLElement>('.binding[data-key]').forEach((row) => {
+    const key = row.dataset.key!
+    const prev = bindings[key] || defaultBinding()
+    const textEl = row.querySelector<HTMLInputElement>('[data-bind-text]')
+    const speakEl = row.querySelector<HTMLInputElement>('[data-bind-speak]')
+    const locked = bindingEventsMeta.find((e) => e.key === key)?.locked
+    const idleList = row.dataset.idle ? (JSON.parse(row.dataset.idle) as string[]) : []
+    events[key] = {
+      ...prev,
+      ability: locked ? idleList[0] || prev.ability : row.querySelector<HTMLSelectElement>('[data-bind-ability]')!.value,
+      ...(locked ? { abilities: idleList.length ? idleList : [prev.ability] } : {}),
+      text: textEl ? textEl.value : prev.text,
+      speak: locked ? false : speakEl ? speakEl.checked : prev.speak,
+      disabled: false,
+      ...(locked ? { locked: true } : {}),
+    }
+  })
+  // 已删除（禁用）的绑定要保留，否则后端会回落到默认值
+  for (const [key, cfg] of Object.entries(bindings)) {
+    if (!(key in events) && cfg.disabled) events[key] = cfg
+  }
+  const rules: CommentRule[] = []
+  document.querySelectorAll<HTMLElement>('.rule[data-rule]').forEach((row) => {
+    const keyword = row.querySelector<HTMLInputElement>('[data-rule-keyword]')!.value.trim()
+    if (!keyword) return
+    rules.push({
+      keyword,
+      ability: row.querySelector<HTMLSelectElement>('[data-rule-ability]')!.value,
+    })
+  })
+  return { events, comment_rules: rules }
+}
+
+async function loadBindings() {
+  try {
+    const [ab, bd] = await Promise.all([
+      fetch('/api/abilities').then((r) => r.json()),
+      fetch('/api/bindings').then((r) => r.json()),
+    ])
+    abilityMeta = ab.abilities || []
+    bindingEventsMeta = ab.events || []
+    bindings = bd.bindings?.events || {}
+    commentRules = bd.bindings?.comment_rules || []
+    renderBindings()
+    renderRules()
+  } catch {
+    showToast('事件绑定加载失败', 'err')
+  }
+}
+
+$('#bindingList').addEventListener('click', (event) => {
+  const del = (event.target as HTMLElement).closest<HTMLElement>('[data-bind-del]')
+  if (!del) return
+  const key = del.closest<HTMLElement>('[data-key]')?.dataset.key
+  if (!key) return
+  bindings[key] = { ...(bindings[key] || defaultBinding()), disabled: true }
+  renderBindings()
+  markDirty()
+})
+
+$('#addBinding').addEventListener('click', () => {
+  const used = new Set(
+    Object.entries(bindings)
+      .filter(([, cfg]) => !cfg.disabled)
+      .map(([key]) => key),
+  )
+  const available = bindingEventsMeta.filter((e) => !used.has(e.key))
+  if (!available.length) {
+    showToast('所有事件都已绑定', 'warn')
+    return
+  }
+  openModal(
+    '新增事件绑定',
+    `
+    <div class="field">
+      <label for="newBindKey">直播事件</label>
+      <select id="newBindKey">
+        ${available.map((e) => `<option value="${e.key}">${escapeHtml(e.label)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <label for="newBindSkill">技能</label>
+      <select id="newBindSkill">${skillOptionsHtml('talk')}</select>
+    </div>
+    <div class="field">
+      <label for="newBindText">话术</label>
+      <input id="newBindText" type="text" placeholder="留空由大模型生成" spellcheck="false" />
+    </div>
+    <div class="field-inline">
+      <input id="newBindSpeak" type="checkbox" checked />
+      <label for="newBindSpeak">同时回话</label>
+    </div>
+    <div class="field-actions">
+      <button class="primary" id="newBindOk" type="button">添加</button>
+    </div>
+  `,
+  )
+  $('#newBindOk').addEventListener('click', () => {
+    const key = ($('#newBindKey') as HTMLSelectElement).value
+    const prev = bindings[key] || defaultBinding()
+    bindings[key] = {
+      ...prev,
+      ability: ($('#newBindSkill') as HTMLSelectElement).value,
+      text: ($('#newBindText') as HTMLInputElement).value,
+      speak: ($('#newBindSpeak') as HTMLInputElement).checked,
+      disabled: false,
+    }
+    closeModal()
+    renderBindings()
+    markDirty()
+    showToast('已添加，点右上角保存生效', 'ok')
+  })
+})
+
+$('#addRule').addEventListener('click', () => {
+  commentRules.push({ keyword: '', ability: 'dance' })
+  renderRules()
+  const inputs = document.querySelectorAll<HTMLInputElement>('[data-rule-keyword]')
+  inputs[inputs.length - 1]?.focus()
+  markDirty()
+})
+
+$('#ruleList').addEventListener('click', (event) => {
+  const del = (event.target as HTMLElement).closest<HTMLElement>('[data-rule-del]')
+  if (!del) return
+  commentRules.splice(Number(del.dataset.ruleDel), 1)
+  renderRules()
+  markDirty()
+})
+
+// ---------- 主动叙事 ----------
+interface NarrativeTopic {
+  id: string
+  name: string
+  enabled: boolean
+  prompt: string
+}
+
+let narrativeTopics: NarrativeTopic[] = []
+
+function renderTopics() {
+  const box = $('#topicList')
+  if (!narrativeTopics.length) {
+    box.innerHTML = '<span class="file-empty">还没有话题，点右上角新增</span>'
+    return
+  }
+  box.innerHTML = narrativeTopics
+    .map(
+      (t, i) => `
+      <div class="topic ${t.enabled ? '' : 'is-off'}" data-topic="${i}">
+        <div class="topic-head">
+          <input class="topic-name" data-topic-name type="text" value="${escapeHtml(t.name)}"
+                 placeholder="话题名，如 故事 / 新闻 / 科学" spellcheck="false" />
+          <label class="switch topic-switch" title="${t.enabled ? '已启用' : '已停用'}">
+            <input type="checkbox" data-topic-enabled ${t.enabled ? 'checked' : ''} />
+            <span class="track"></span>
+          </label>
+          <button class="topic-del" type="button" data-topic-del="${i}" title="删除话题">×</button>
+        </div>
+        <textarea class="topic-prompt" data-topic-prompt rows="4"
+                  placeholder="内置提示词，主播拿它让大模型生成内容">${escapeHtml(t.prompt)}</textarea>
+        <div class="topic-foot">${t.enabled ? '已启用' : '已停用'}</div>
+      </div>`,
+    )
+    .join('')
+}
+
+function collectNarrative() {
+  const topics: NarrativeTopic[] = []
+  document.querySelectorAll<HTMLElement>('.topic[data-topic]').forEach((row) => {
+    const name = row.querySelector<HTMLInputElement>('[data-topic-name]')!.value.trim()
+    const prompt = row.querySelector<HTMLTextAreaElement>('[data-topic-prompt]')!.value.trim()
+    if (!name || !prompt) return
+    topics.push({
+      id: narrativeTopics[Number(row.dataset.topic)]?.id || '',
+      name,
+      enabled: row.querySelector<HTMLInputElement>('[data-topic-enabled]')!.checked,
+      prompt,
+    })
+  })
+  return {
+    enabled: ($('#narrativeEnabled') as HTMLInputElement).checked,
+    idle: Number(($('#narrativeIdle') as HTMLInputElement).value) || 45,
+    topics,
+  }
+}
+
+async function loadNarrative() {
+  try {
+    const data = await fetch('/api/narrative').then((r) => r.json())
+    const cfg = data.config || {}
+    ;($('#narrativeEnabled') as HTMLInputElement).checked = cfg.enabled !== false
+    ;($('#narrativeIdle') as HTMLInputElement).value = String(cfg.idle ?? 45)
+    narrativeTopics = cfg.topics || []
+    renderTopics()
+  } catch {
+    showToast('主动叙事配置加载失败', 'err')
+  }
+}
+
+$('#topicList').addEventListener('click', (event) => {
+  const del = (event.target as HTMLElement).closest<HTMLElement>('[data-topic-del]')
+  if (!del) return
+  narrativeTopics = collectNarrative().topics
+  narrativeTopics.splice(Number(del.dataset.topicDel), 1)
+  renderTopics()
+  markDirty()
+})
+
+// 单个话题启用/停用：即时更新卡片状态
+$('#topicList').addEventListener('change', (event) => {
+  const input = (event.target as HTMLElement).closest<HTMLInputElement>('[data-topic-enabled]')
+  if (!input) return
+  const card = input.closest<HTMLElement>('.topic')
+  card?.classList.toggle('is-off', !input.checked)
+  const foot = card?.querySelector<HTMLElement>('.topic-foot')
+  if (foot) foot.textContent = input.checked ? '已启用' : '已停用'
+})
+
+$('#addTopic').addEventListener('click', () => {
+  narrativeTopics = collectNarrative().topics
+  narrativeTopics.push({ id: '', name: '', enabled: true, prompt: '' })
+  renderTopics()
+  const inputs = document.querySelectorAll<HTMLInputElement>('[data-topic-name]')
+  inputs[inputs.length - 1]?.focus()
+  markDirty()
+})
+
+// ---------- 说明气泡：圆形 ? 展开 / 收起 ----------
+document.addEventListener('click', (event) => {
+  const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-help]')
+  if (!btn) return
+  const note = btn.closest('.group')?.querySelector<HTMLElement>('.section-note')
+  if (!note) return
+  note.hidden = !note.hidden
+  btn.classList.toggle('is-open', !note.hidden)
+})
+
+// ---------- 语音包 ----------
+let voices: Voice[] = []
+let dialects: Dialect[] = []
+let selectedVoice = ''
+let globalPersona = ''
+
+function dialectOf(voiceId: string): Dialect | undefined {
+  return dialects.find((d) => d.voice === voiceId)
+}
+
+function splitVoiceName(name: string): { title: string; sub: string } {
+  const parts = name.split('·').map((s) => s.trim())
+  return { title: parts[0] || name, sub: parts.slice(1).join(' · ') }
+}
+
+function renderVoices() {
+  const grid = $('#voiceGrid')
+  grid.innerHTML = ''
+  for (const voice of voices) {
+    const { title, sub } = splitVoiceName(voice.name)
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'voice-card' + (voice.id === selectedVoice ? ' is-active' : '')
+    card.dataset.voice = voice.id
+    card.setAttribute('aria-pressed', String(voice.id === selectedVoice))
+    card.innerHTML = `
+      <span class="voice-card-icon">${icon('waves', 20)}</span>
+      <span class="voice-card-title">${escapeHtml(title)}</span>
+      <span class="voice-card-sub">${escapeHtml(sub)}</span>
+    `
+    grid.appendChild(card)
+  }
+}
+
+function selectVoice(id: string) {
+  selectedVoice = id
+  ;($('#tts_voice') as HTMLInputElement).value = id
+  renderVoices()
+}
+
+// 弹窗里的人设写回本地状态（不直接落库）
+function applyPersona(id: string, persona: string) {
+  const dialect = dialectOf(id)
+  if (dialect) {
+    dialect.persona = persona
+    dirtyDialects.add(dialect.key)
+  }
+  globalPersona = persona
+  ;($('#personaText') as HTMLTextAreaElement).value = persona
+}
+
+function openVoiceDetail(id: string) {
+  const voice = voices.find((v) => v.id === id)
+  const dialect = dialectOf(id)
+  const { title, sub } = splitVoiceName(voice?.name || id)
+  openModal(
+    `${title}${sub ? ' · ' + sub : ''}`,
+    `
+    <div class="modal-voice-id">${escapeHtml(id)}</div>
+    <div class="field">
+      <label for="v_persona">人设提示词${dialect ? '（方言专属，会覆盖全局）' : '（使用全局人设）'}</label>
+      <textarea id="v_persona" spellcheck="false">${escapeHtml(dialect ? dialect.persona : globalPersona)}</textarea>
+    </div>
+    <div class="field-actions">
+      <button class="primary" id="v_apply" type="button">设为主播声音</button>
+      <button class="ghost" id="v_test" type="button">试听</button>
+      <span class="result" id="v_state"></span>
+    </div>
+  `,
+  )
+
+  const state = $('#v_state')
+
+  $('#v_apply').addEventListener('click', () => {
+    selectVoice(id)
+    applyPersona(id, ($('#v_persona') as HTMLTextAreaElement).value)
+    markDirty()
+    closeModal()
+    showToast('已暂存，点右上角「保存配置」生效', 'ok')
+  })
+
+  $('#v_test').addEventListener('click', async () => {
+    state.textContent = '正在合成…'
+    state.className = 'result'
+    selectVoice(id)
+    applyPersona(id, ($('#v_persona') as HTMLTextAreaElement).value)
+    markDirty()
+    await save(true)
+    try {
+      const text = ($('#ttsText') as HTMLInputElement).value.trim()
+      const data = await postJSON('/api/config/test-tts', { text })
+      if (data.ok) {
+        state.textContent = `试听中 · ${data.voice}`
+        state.className = 'result ok'
+        new Audio(data.audio).play().catch(() => {
+          state.textContent = '音频已生成，浏览器阻止了自动播放，请再点一次'
+          state.className = 'result err'
+        })
+      } else {
+        state.textContent = `失败：${data.error}`
+        state.className = 'result err'
+      }
+    } catch {
+      state.textContent = '失败：无法连接后端'
+      state.className = 'result err'
+    }
+  })
+}
+
+$('#voiceGrid').addEventListener('click', (event) => {
+  const card = (event.target as HTMLElement).closest<HTMLElement>('[data-voice]')
+  if (!card) return
+  selectVoice(card.dataset.voice!)
+  openVoiceDetail(card.dataset.voice!)
+})
+
+async function testTts() {
+  const result = $('#ttsResult')
+  result.textContent = '正在合成…'
+  result.className = 'result'
+  globalPersona = ($('#personaText') as HTMLTextAreaElement).value
+  await save(true)
+  try {
+    const text = ($('#ttsText') as HTMLInputElement).value.trim()
+    const data = await postJSON('/api/config/test-tts', { text })
+    if (data.ok) {
+      result.textContent = `试听中 · ${data.voice}`
+      result.className = 'result ok'
+      new Audio(data.audio).play().catch(() => {
+        result.textContent = '音频已生成，浏览器阻止了自动播放，请再点一次'
+        result.className = 'result err'
+      })
+    } else {
+      result.textContent = `失败：${data.error}`
+      result.className = 'result err'
+    }
+  } catch {
+    result.textContent = '失败：无法连接后端'
+    result.className = 'result err'
+  }
+}
+
+// ---------- Markdown 编辑 / 预览切换 ----------
+document.addEventListener('click', (event) => {
+  const tab = (event.target as HTMLElement).closest<HTMLElement>('.md-tab')
+  if (!tab) return
+  const editor = tab.closest('.md-editor')
+  if (!editor) return
+  const mode = tab.dataset.mode
+  editor.querySelectorAll('.md-tab').forEach((t) => t.classList.toggle('is-active', t === tab))
+  const source = editor.querySelector<HTMLTextAreaElement>('[data-md-source]')!
+  const preview = editor.querySelector<HTMLElement>('[data-md-preview]')!
+  if (mode === 'preview') {
+    preview.innerHTML = renderMarkdown(source.value)
+    source.hidden = true
+    preview.hidden = false
+  } else {
+    source.hidden = false
+    preview.hidden = true
+  }
+})
+
+// ---------- 修改监听：主区任何字段变动都标记未保存 ----------
+$('.main').addEventListener('input', (event) => {
+  const target = event.target as HTMLElement
+  if (target.closest('#modal')) return
+  if (target.matches('[data-field], [data-bind-text], [data-bind-ability], [data-bind-speak], [data-rule-keyword], [data-rule-ability], [data-narrative], [data-topic-name], [data-topic-prompt], [data-topic-enabled], [data-memory]')) {
+    markDirty()
+  }
+})
+
+// ---------- 导航高亮 ----------
+const navItems = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nav-item'))
+
+function setActiveByHash(hash: string) {
+  for (const item of navItems) {
+    item.classList.toggle('active', item.getAttribute('href') === hash)
+  }
+}
+
+navItems.forEach((item) => {
+  item.addEventListener('click', () => setActiveByHash(item.getAttribute('href') || ''))
+})
+
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) setActiveByHash(`#${entry.target.id}`)
+    }
+  },
+  { rootMargin: '-15% 0px -72% 0px' },
+)
+document.querySelectorAll('.group').forEach((g) => observer.observe(g))
+
+// ---------- 交互绑定 ----------
+saveBtn.addEventListener('click', () => void save())
+$('#testTts').addEventListener('click', () => void testTts())
+
+// ---------- 启动 ----------
+void (async () => {
+  try {
+    const [voiceData, dialectData] = await Promise.all([
+      fetch('/api/config/voices').then((r) => r.json()),
+      fetch('/api/dialects').then((r) => r.json()),
+    ])
+    voices = voiceData.voices || []
+    dialects = dialectData.dialects || []
+  } catch {
+    showToast('语音包加载失败', 'err')
+  }
+
+  const config = await loadConfig()
+  if (config) {
+    globalPersona = String(config.persona || '')
+    selectedVoice = String(config.tts_voice || '')
+  }
+  renderVoices()
+
+  await Promise.all([
+    loadModels(), loadMemoryConfig(), loadMemoryTop(), loadWordConfig(), loadBlacklist(),
+    loadMusicLibrary(), loadAvatars(), loadScenes(), loadVRMA(), loadBindings(), loadNarrative(),
+  ])
+  // VRMA 动作库与事件绑定并行加载，技能下拉需要合并两者选项
+  renderBindings()
+  setActiveByHash('#agent')
+})()
