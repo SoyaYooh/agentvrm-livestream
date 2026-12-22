@@ -1212,4 +1212,5 @@ function buildSnowflake(parent: THREE.Group): THREE.Points {
   const positions = new Float32Array(count * 3)
   for (let i = 0; i < count; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 8
-    positions[i * 3 + 1] = Math.random()}
+    positions[i * 3 + 1] = Math.random() * 5
+    positions[i * }
