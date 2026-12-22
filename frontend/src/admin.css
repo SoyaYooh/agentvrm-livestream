@@ -1158,4 +1158,4 @@ textarea { resize: vertical; min-height: 96px; line-height: 1.7; }
   right: 9px;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: var}
+  font-size: var(--text-sm}
