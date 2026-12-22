@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小星 · 虚拟主播直播中枢</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div class="hud">
+      <header class="topbar">
+        <div class="brand">
+          <span class="dot"></span>
+          小星 · 虚拟主播
+        </div>
+        <div class="status" hidden>
+          <span id="conn" class="pill pill--wait">连接中…</span>
+          <span id="src" class="pill">来源 -</span>
+          <span id="llm" class="pill">LLM -</span>
+        </div>
+      </header>
+
+      <div class="ai-badge">AI 生成 · 虚拟形象</div>
+
+      <aside class="feed-wrap" hidden>
+        <div class="feed-title">直播间事件</div>
+        <div class="feed" id="feed"></div>
+      </aside>
+
+      <aside class="music-panel" id="musicPanel" hidden>
+        <div class="music-kicker">♪ 正在播放</div>
+        <div class="music-title" id="musicTitle"></div>
+        <div class="music-meta" id="musicMeta"></div>
+        <div class="music-queue-title">等待歌单</div>
+        <div class="music-queue" id="musicQueue"></div>
+      </aside>
+
+      <div class="lyric-box" id="lyricBox" hidden>
+        <div class="lyric-current" id="lyricCurrent">前奏中…</div>
+        <div class="lyric-next" id="lyricNext"></div>
+      </div>
+
+      <div class="caption" id="caption">
+        <span id="captionText"></span>
+        <span class="caption-skill" id="captionSkill"></span>
+      </div>
+
+      <div class="broadcast-overlay" id="broadcastOverlay">
+        <div class="broadcast-tip" id="broadcastTip">
+          <span class="broadcast-tip-text">发送消息和小星聊天吧~</span>
+        </div>
+        <div class="broadcast-follow">
+          <span class="broadcast-follow-dot"></span>
+          <span>关注主播 不错过每一场直播</span>
+        </div>
+      </div>
+
+      <section class="panel" hidden>
+        <div class="panel-title">测试台</div>
+        <div class="row">
+          <input id="msg" placeholder="输入一条弹幕，回车发送…" autocomplete="off" />
+          <button id="send">发送弹幕</button>
+        </div>
+        <div class="row wrap" id="quick"></div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
