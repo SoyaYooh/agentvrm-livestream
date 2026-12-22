@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小星 · 配置中心</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/admin.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="side">
+        <div class="brand">
+          <span class="mark"></span>
+          <span>小星控制台</span>
+        </div>
+        <nav class="nav">
+          <a class="nav-item" href="#agent">智能体</a>
+          <a class="nav-item" href="/test-users.html" target="_blank">测试用户</a>
+          <a class="nav-item" href="#moderation">敏感词库</a>
+          <a class="nav-item" href="#blacklist">黑名单</a>
+          <a class="nav-item" href="#persona">主播形象</a>
+          <a class="nav-item" href="#scenes">直播场景</a>
+          <a class="nav-item" href="#vrma">主播技能</a>
+          <a class="nav-item" href="#live">直播互动</a>
+          <a class="nav-item" href="#source">直播接入</a>
+        </nav>
+        <div class="side-foot">
+          <a class="back" href="/">返回直播画面</a>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <h1>配置</h1>
+          <div class="top-actions">
+            <span id="saveState" class="state"></span>
+            <button id="save" class="primary">保存配置</button>
+          </div>
+        </header>
+
+        <section id="agent" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>智能体</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+          </div>
+          <p class="section-note" hidden>集中管理大模型和记忆。模型与记忆参数由右上角统一保存；敏感词库和黑名单在独立栏目管理。</p>
+          <div id="modelGrid" class="model-grid"></div>
+
+          <div class="agent-subsection">
+            <div class="section-head sub-head"><h3>记忆</h3></div>
+            <div class="fields">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-text">启用粉丝记忆</div>
+                  <div class="switch-sub">关闭后不更新记忆，也不向大模型注入记忆快照</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="memoryEnabled" data-memory="enabled" />
+                  <span class="track"></span>
+                </label>
+              </div>
+              <div class="row-2">
+                <div class="field">
+                  <label for="memoryFanLength">成为潜力粉丝的最小弹幕字数</label>
+                  <input id="memoryFanLength" data-memory="fan_min_comment_length" type="number" min="2" max="100" step="1" />
+                </div>
+                <div class="field">
+                  <label for="memorySessionTtl">会话记忆保留（分钟）</label>
+                  <input id="memorySessionTtl" data-memory="session_ttl_minutes" type="number" min="1" max="120" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="memoryMaxItems">每位粉丝最多保留关键记忆</label>
+                <input id="memoryMaxItems" data-memory="max_key_memories" type="number" min="1" max="20" step="1" />
+              </div>
+              <div class="field">
+                <label>粉丝贡献榜（前 20）</label>
+                <div id="memoryTop" class="data-table-wrap"></div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <section id="moderation" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>敏感词库</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+          </div>
+          <p class="section-note" hidden>每行一个词，命中后在弹幕进入主链路前拦截；分类可单独停用。</p>
+          <div id="wordsSummaryCard" class="words-summary-card"></div>
+        </section>
+
+        <section id="blacklist" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>黑名单</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+            <span id="blacklistCount" class="md-hint"></span>
+          </div>
+          <p class="section-note" hidden>这里展示被敏感词拦截的观众。移出黑名单会立即生效，不需要保存配置。</p>
+          <div id="blacklistList" class="data-table-wrap"></div>
+        </section>
+
+        <section id="persona" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>主播形象</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+          </div>
+          <p class="section-note" hidden>支持 VRM 与 GLB，单文件不超过 150MB。点卡片在下方预览，选中即生效，刷新直播页可见。</p>
+          <div class="fields">
+            <div class="field">
+              <label>主播形象</label>
+              <div id="avatarGrid" class="avatar-grid"></div>
+              <div class="field-actions">
+                <button id="uploadAvatar" class="ghost" type="button">上传形象</button>
+                <input id="avatarFile" type="file" accept=".vrm,.glb" hidden />
+                <span id="avatarState" class="result"></span>
+              </div>
+            </div>
+
+            <div id="avatarPreview" class="avatar-preview" hidden>
+              <div id="avatarPreviewStage" class="avatar-preview-stage"></div>
+              <div class="avatar-preview-info">
+                <div class="avatar-preview-head">
+                  <span id="avatarPreviewName" class="avatar-preview-name"></span>
+                  <span id="avatarPreviewTag" class="avatar-preview-tag"></span>
+                </div>
+                <div id="avatarPreviewMeta" class="avatar-preview-meta"></div>
+                <div id="avatarPreviewClip" class="avatar-preview-clip"></div>
+                <div class="field-actions">
+                  <button id="avatarUse" class="primary" type="button">设为当前形象</button>
+                  <button id="avatarRename" class="ghost" type="button">重命名</button>
+                  <button id="avatarDelete" class="ghost" type="button">删除</button>
+                  <span id="avatarPreviewState" class="result"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="avatar_name">主播名字</label>
+              <input id="avatar_name" data-field="avatar_name" type="text" placeholder="小星" />
+            </div>
+
+            <div class="field">
+              <label>语音包</label>
+              <input type="hidden" id="tts_voice" data-field="tts_voice" />
+              <div id="voiceGrid" class="voice-grid"></div>
+            </div>
+
+            <div class="field">
+              <label>全局人设提示词</label>
+              <div class="md-editor" data-editor="persona">
+                <div class="md-toolbar">
+                  <div class="md-tabs">
+                    <button class="md-tab is-active" type="button" data-mode="write">编辑</button>
+                    <button class="md-tab" type="button" data-mode="preview">预览</button>
+                  </div>
+                </div>
+                <textarea id="personaText" data-field="persona" data-md-source spellcheck="false"></textarea>
+                <div class="md-preview" data-md-preview hidden></div>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="tts_rate">语速</label>
+                <input id="tts_rate" data-field="tts_rate" type="text" placeholder="+8%" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="ttsText">试听文本</label>
+                <input id="ttsText" type="text" spellcheck="false"
+                       value="大家好，我是小星，欢迎来到直播间。" />
+              </div>
+            </div>
+            <div class="field-actions">
+              <button id="testTts" class="ghost" type="button">试听</button>
+              <span id="ttsResult" class="result"></span>
+            </div>
+          </div>
+        </section>
+
+        <section id="scenes" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>直播场景</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+            <button id="addScene" class="primary" type="button">新增</button>
+          </div>
+          <p class="section-note" hidden>点卡片切换场景，也可以基于模板新建自己的场景。切换后刷新直播页生效。</p>
+          <div id="sceneGrid" class="scene-grid"></div>
+          <div id="sceneState" class="result"></div>
+        </section>
+
+        <section id="vrma" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>主播技能</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+            <button id="addVRMA" class="primary" type="button">新增</button>
+          </div>
+          <p class="section-note" hidden>已预置 60+ 个动作，未绑定 VRMA 的走程序化姿势。鼠标悬停卡片查看详情。</p>
+
+          <div id="vrmaContent" class="vrma-content"></div>
+
+          <div id="vrmaModal" class="modal" hidden>
+            <div class="modal-card">
+              <div class="modal-head">
+                <h3 id="vrmaModalTitle">新增技能</h3>
+                <button class="modal-close" type="button" data-close-modal>×</button>
+              </div>
+              <div class="modal-body">
+                <div class="field">
+                  <label>动作标识</label>
+                  <input id="vrmaNewAction" type="text" placeholder="如 wave / heart / dance" spellcheck="false" />
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label>中文名</label>
+                    <input id="vrmaNewName" type="text" placeholder="如 挥手" />
+                  </div>
+                  <div class="field">
+                    <label>分类</label>
+                    <select id="vrmaNewCategory">
+                      <option value="基础动作">基础动作</option>
+                      <option value="互动动作">互动动作</option>
+                      <option value="情绪动作">情绪动作</option>
+                      <option value="自定义">自定义</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>描述</label>
+                  <input id="vrmaNewDesc" type="text" placeholder="简短描述这个动作" />
+                </div>
+                <div class="field">
+                  <label>VRMA 文件</label>
+                  <input id="vrmaNewFile" type="file" accept=".vrma,.glb,.gltf" />
+                </div>
+                <div class="field-inline">
+                  <input id="vrmaNewLoop" type="checkbox" />
+                  <label for="vrmaNewLoop">循环播放</label>
+                </div>
+              </div>
+              <div class="modal-foot">
+                <button id="vrmaUnbind" class="danger-ghost" type="button" hidden>解除绑定</button>
+                <span class="foot-spacer"></span>
+                <button class="ghost" type="button" data-close-modal>取消</button>
+                <button id="vrmaSubmit" class="primary" type="button">保存</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vrmaResult" class="result"></div>
+        </section>
+
+        <section id="live" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>直播互动</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+          </div>
+          <p class="section-note" hidden>集中配置直播互动：事件绑定决定什么互动用什么技能回应，主动叙事负责安静时开讲，点歌音乐管理曲库与播放，运行参数控制排队与播报节奏。</p>
+
+          <div class="live-block">
+            <div class="section-head sub-head">
+              <h3>事件绑定</h3>
+              <button id="addBinding" class="primary" type="button">新增</button>
+            </div>
+            <p class="md-hint">观众做了什么，主播就用哪个技能回应。话术中 {name} 替换为观众名，{gift} 替换为礼物名。</p>
+            <div id="bindingList" class="bindings"></div>
+
+            <div class="section-head sub-head">
+              <h3>弹幕关键词</h3>
+              <button id="addRule" class="ghost" type="button">新增</button>
+            </div>
+            <div id="ruleList" class="rules"></div>
+          </div>
+
+          <div class="live-block">
+            <div class="section-head sub-head">
+              <h3>主动叙事</h3>
+              <button id="addTopic" class="primary" type="button">新增话题</button>
+            </div>
+            <p class="md-hint">直播间安静一段时间后，主播会随机挑一个已启用的话题，让大模型流式生成内容并主动开讲。有互动时立即打断，互动结束后从断点续播。</p>
+            <div class="fields">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-text">启用主动叙事</div>
+                  <div class="switch-sub">关闭后主播只在有互动时说话</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="narrativeEnabled" data-narrative />
+                  <span class="track"></span>
+                </label>
+              </div>
+              <div class="field">
+                <label for="narrativeIdle">空闲多少秒后开讲</label>
+                <input id="narrativeIdle" type="number" min="5" max="600" step="5" data-narrative />
+              </div>
+              <div class="field">
+                <label>闲聊话题</label>
+                <div id="topicList" class="topics"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="live-block">
+            <div class="section-head sub-head"><h3>运行参数</h3></div>
+            <p class="md-hint">控制同时排队的互动数量，以及两条播报之间的最小间隔。</p>
+            <div class="fields">
+              <div class="row-2">
+                <div class="field">
+                  <label for="max_queue">待办队列上限</label>
+                  <input id="max_queue" data-field="max_queue" type="number" min="1" max="100" step="1" />
+                </div>
+                <div class="field">
+                  <label for="reply_min_interval">播报最小间隔（秒）</label>
+                  <input id="reply_min_interval" data-field="reply_min_interval" type="number"
+                         min="0" max="10" step="0.1" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="live-block">
+            <div class="section-head sub-head">
+              <h3>点歌音乐</h3>
+              <div class="field-actions">
+                <span id="musicConfigState" class="state"></span>
+                <button id="saveMusicConfig" class="primary" type="button">保存点歌设置</button>
+              </div>
+            </div>
+            <p class="md-hint">弹幕发送「点歌 歌名」即可加入队列。点歌设置独立保存；曲库按分类管理，可新增或删除分类、上传 MP3、把歌曲加入播放队列或删除。</p>
+            <div class="fields">
+              <div class="row-2">
+                <div class="switch-row">
+                  <div><div class="switch-text">开启点歌</div><div class="switch-sub">关闭后仍会提示观众，不进入普通弹幕回复</div></div>
+                  <label class="switch"><input type="checkbox" id="musicEnabled" data-music-config /><span class="track"></span></label>
+                </div>
+                <div class="switch-row">
+                  <div><div class="switch-text">仅粉丝可点歌</div><div class="switch-sub">按当前粉丝记忆身份判断</div></div>
+                  <label class="switch"><input type="checkbox" id="musicFanOnly" data-music-config /><span class="track"></span></label>
+                </div>
+              </div>
+              <div class="row-2">
+                <div class="field"><label for="musicMaxQueue">队列上限</label><input id="musicMaxQueue" data-music-config type="number" min="1" max="50" /></div>
+                <div class="field"><label for="musicAutoStop">每场最多播放歌曲数</label><input id="musicAutoStop" data-music-config type="number" min="1" max="200" /></div>
+              </div>
+            </div>
+
+            <div class="music-status-block">
+              <div class="section-head sub-head">
+                <h3>播放队列</h3>
+                <div class="field-actions">
+                  <button id="refreshMusic" class="ghost" type="button">刷新</button>
+                  <button id="skipMusic" class="ghost" type="button">下一首</button>
+                  <button id="stopMusic" class="ghost" type="button">清空停止</button>
+                </div>
+              </div>
+              <div id="musicState" class="music-state"></div>
+            </div>
+
+            <div class="music-upload-block">
+              <div class="section-head sub-head"><h3>上传 MP3</h3></div>
+              <div class="field-inline">
+                <input id="songFile" type="file" accept=".mp3,audio/mpeg" />
+                <button id="uploadSong" class="primary" type="button">上传到当前分类</button>
+                <span id="songUploadState" class="result"></span>
+              </div>
+              <p class="md-hint">歌名自动取文件名，上传后直接出现在下方曲库，可加入播放队列。上传前请确认音频授权。</p>
+            </div>
+
+            <div class="section-head sub-head">
+              <h3>曲库</h3>
+              <div class="field-actions">
+                <span id="activeCategoryHint" class="md-hint"></span>
+                <button id="addCategory" class="ghost" type="button">新增分类</button>
+              </div>
+            </div>
+            <div id="categoryGrid" class="category-grid"></div>
+            <div id="categorySongs" class="song-list"></div>
+          </div>
+        </section>
+
+        <div id="vrmaDetail" class="vrma-detail" hidden></div>
+
+        <section id="source" class="group">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>直播接入</h2>
+              <button class="help" type="button" data-help aria-label="说明">?</button>
+            </div>
+          </div>
+          <p class="section-note" hidden>模拟源用于本地调试，真实源会打开抖音直播间读取弹幕，首次需扫码登录一次。切换后需要重启服务。</p>
+          <div class="fields">
+            <div class="switch-row">
+              <div>
+                <div class="switch-text">使用模拟事件源</div>
+                <div class="switch-sub">关闭后连接真实抖音直播间</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" data-field="mock_source" />
+                <span class="track"></span>
+              </label>
+            </div>
+            <div class="field">
+              <label for="douyin_room_id">抖音直播间号</label>
+              <input id="douyin_room_id" data-field="douyin_room_id" type="text"
+                     placeholder="live.douyin.com/ 后面那串数字" spellcheck="false" />
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-text">无头模式</div>
+                <div class="switch-sub">开启后不显示浏览器窗口，需先手动登录过一次</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" data-field="douyin_headless" />
+                <span class="track"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="modal" id="wordsModal" hidden>
+      <div class="modal-card modal-wide">
+        <div class="modal-head">
+          <h3>敏感词库详情</h3>
+          <button class="modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">每行一个词，命中后在弹幕进入主链路前拦截；分类可单独停用。修改后点击下方「保存词库」生效。</p>
+          <div id="wordCategories" class="word-grid"></div>
+        </div>
+        <div class="modal-foot">
+          <span id="wordSaveState" class="state"></span>
+          <span class="foot-spacer"></span>
+          <button class="ghost" type="button" data-close-modal>取消</button>
+          <button id="saveWords" class="primary" type="button">保存词库</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal" hidden>
+      <div class="modal-mask" data-close></div>
+      <div class="modal-panel" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <span id="modalTitle"></span>
+          <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script type="module" src="/src/admin.ts"></script>
+  </body>
+</html>

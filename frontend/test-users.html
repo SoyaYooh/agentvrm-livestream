@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>测试用户 · 小星直播 Agent</title>
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/admin.css" />
+</head>
+<body class="test-users-page">
+  <div class="test-users-container">
+    <header class="test-users-header">
+      <a href="/admin.html" class="back-link">← 返回管理端</a>
+      <h1>测试用户</h1>
+      <p class="test-users-desc">用不同身份模拟直播事件，事件仍经过记忆、敏感词、编排和播报主链路。固定用户 ID 会累积记忆，换一个新 ID 即可模拟全新观众。此功能不连接或修改真实数据源。</p>
+    </header>
+
+    <section class="test-users-section">
+      <h2>角色选择</h2>
+      <div id="testRoleGrid" class="test-role-grid"></div>
+    </section>
+
+    <section class="test-users-section">
+      <h2>事件配置</h2>
+      <div class="fields">
+        <div class="row-2">
+          <div class="field">
+            <label for="testUserId">用户 ID</label>
+            <input id="testUserId" type="text" maxlength="64" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="testUserName">昵称</label>
+            <input id="testUserName" type="text" maxlength="24" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="testEventType">模拟事件</label>
+          <select id="testEventType">
+            <option value="comment">弹幕</option>
+            <option value="follow">关注</option>
+            <option value="gift">礼物</option>
+            <option value="like">点赞</option>
+            <option value="enter">进场</option>
+            <option value="share">分享</option>
+            <option value="unfollow">取关</option>
+          </select>
+        </div>
+        <div id="testCommentField" class="field">
+          <label for="testComment">弹幕内容</label>
+          <textarea id="testComment" rows="2" maxlength="200" spellcheck="false"></textarea>
+        </div>
+        <div id="testGiftFields" class="test-gift-grid" hidden>
+          <div class="field">
+            <label for="testGiftName">礼物名</label>
+            <input id="testGiftName" type="text" value="小心心" maxlength="30" />
+          </div>
+          <div class="field">
+            <label for="testGiftCount">数量</label>
+            <input id="testGiftCount" type="number" value="1" min="1" step="1" />
+          </div>
+          <div class="field">
+            <label for="testGiftValue">本次总价值（钻）</label>
+            <input id="testGiftValue" type="number" value="20" min="0" step="1" />
+          </div>
+        </div>
+        <div id="testLikeField" class="field" hidden>
+          <label for="testLikeCount">本次点赞数</label>
+          <input id="testLikeCount" type="number" value="100" min="1" step="1" />
+        </div>
+        <div class="field-actions">
+          <button id="sendTestEvent" class="primary" type="button">发送测试事件</button>
+          <span id="testEventState" class="result"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="test-users-section">
+      <h2>直播间事件模拟</h2>
+      <div class="fields">
+        <div class="field">
+          <label for="liveEventType">事件类型</label>
+          <select id="liveEventType">
+            <option value="enter">进场</option>
+            <option value="follow">关注</option>
+            <option value="gift">礼物</option>
+            <option value="like">点赞</option>
+            <option value="share">分享</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="liveEventCount">触发次数</label>
+          <input id="liveEventCount" type="number" value="1" min="1" max="100" />
+        </div>
+        <div class="field-actions">
+          <button id="sendLiveEvent" class="primary" type="button">触发事件</button>
+          <span id="liveEventState" class="result"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="test-users-section">
+      <div class="section-header">
+        <h2>最近发送</h2>
+        <button id="clearLog" class="ghost" type="button">清除日志</button>
+      </div>
+      <div id="testEventLog" class="data-table-wrap">
+        <div class="table-empty">尚未发送测试事件。</div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/test-users.ts"></script>
+</body>
+</html>
