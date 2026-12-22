@@ -300,7 +300,7 @@ function renderModels() {
       const stateText = cfg?.api_key_set ? '已配置' : role.key === 'default' ? '未配置' : '跟随默认'
       const stateClass = cfg?.api_key_set ? 'is-on' : ''
       return `
-        <button class="model_card" type="button" data-role="${role.key}">
+        <button class="model-card" type="button" data-role="${role.key}">
           <span class="model-icon">${icon(role.icon, 22)}</span>
           <span class="model-name">${escapeHtml(role.name)}</span>
           <span class="model-current">${escapeHtml(cfg?.model || '未设置模型')}</span>
@@ -576,7 +576,8 @@ $('#wordCategories').addEventListener('input', () => {
 $('#wordsModal').addEventListener('click', (event) => {
   const target = event.target as HTMLElement
   if (target.matches('[data-close-modal]') || target.matches('.modal-card')) {
-    if (target.matches('.modal-card')) return
+    // 点击遮罩（modal-card 外层 .modal 背景）或关闭按钮
+    if (target.matches('.modal-card')) return // 点击到卡片本身不关闭
     closeWordsModal()
   }
 })
@@ -869,6 +870,7 @@ interface AvatarItem {
   size: number
   uploaded_at: string
   url: string
+  /** 模型自带动作名，空数组表示没有（使用程序化动作） */
   animations?: string[]
 }
 
@@ -914,6 +916,7 @@ async function loadAvatars() {
 let avatarPreview: AvatarPreview | null = null
 let previewItem: AvatarItem | null = null
 
+/** 当前预览卡的操作区状态与按钮同步（切换/重命名后不必重建模型） */
 function syncAvatarChrome() {
   if (!previewItem) return
   const isActive = previewItem.id === activeAvatarId
@@ -926,6 +929,7 @@ function syncAvatarChrome() {
   useBtn.textContent = isActive ? '正在使用' : '设为当前形象'
 }
 
+/** 在栏目下方直接展示形象，替代原来的弹窗预览 */
 function showAvatarPreview(item: AvatarItem) {
   previewItem = item
   const box = $('#avatarPreview')
@@ -957,6 +961,7 @@ function showAvatarPreview(item: AvatarItem) {
   })
 }
 
+/** 列表变化后刷新预览：优先保留正在看的形象，否则回落到当前使用的形象 */
 function refreshAvatarPreview() {
   const keep = previewItem && avatarItems.find((a) => a.id === previewItem!.id)
   const target = keep || avatarItems.find((a) => a.id === activeAvatarId) || avatarItems[0]
@@ -1296,7 +1301,7 @@ interface VRMAItem {
 interface VRMAGroup { name: string; desc: string; items: VRMAItem[]; total: number }
 
 let vrmaGroups: VRMAGroup[] = []
-let vrmaDetailTarget: HTMLElement | null = null
+let vrmaDetailTarget: HTMLElement | null = null  // hover 目标
 let vrmaPage = 1
 let vrmaPageSize = 20
 let vrmaTotal = 0
@@ -1327,6 +1332,7 @@ function renderVRMA() {
     </div>
   `).join('')
 
+  // 渲染每个分类的分页
   for (const g of vrmaGroups) {
     const totalPages = Math.ceil(g.total / vrmaPageSize)
     const pagination = content.querySelector(`.vrma-group-pagination[data-category="${g.name}"]`)
@@ -1349,6 +1355,7 @@ function renderVRMA() {
 }
 
 function renderVRMAPagination() {
+  // 不再使用全局分页，改为每个分类独立分页
 }
 
 $('#vrmaContent').addEventListener('click', (event) => {
@@ -1370,11 +1377,12 @@ $('#vrmaContent').addEventListener('input', (event) => {
   if (vrmaSearchTimer) clearTimeout(vrmaSearchTimer)
   vrmaSearchTimer = setTimeout(() => {
     vrmaSearch = value.trim()
-    vrmaPage = 1
+    vrmaPage = 1  // 搜索时重置到第一页
     loadVRMA(category)
   }, 300)
 })
 
+// 卡片交互只注册一次，避免每次重渲染叠加监听
 $('#vrmaContent').addEventListener('mouseover', handleVRMAHover)
 $('#vrmaContent').addEventListener('mouseout', handleVRMAOut)
 $('#vrmaContent').addEventListener('click', handleVRMAClick)
@@ -1415,6 +1423,7 @@ function handleVRMAOut(event: MouseEvent) {
   const card = (event.target as HTMLElement).closest<HTMLElement>('.vrma-card')
   const detail = $('#vrmaDetail')
   if (!card || !detail) return
+  // 鼠标移出卡片且不在 detail 上 → 隐藏
   const related = event.relatedTarget as Node | null
   if (!related || (!card.contains(related) && !detail.contains(related))) {
     detail.hidden = true
@@ -1441,18 +1450,4 @@ function showVRMADetail(card: HTMLElement, item: VRMAItem) {
       <span class="meta-row"><span class="meta-label">状态</span><span>${item.bound ? `✓ ${escapeHtml(item.file || '已绑定')}` : '未绑定 VRMA，使用程序化姿势'}</span></span>
       <span class="meta-row"><span class="meta-label">循环</span><span>${item.loop ? '是' : '否'}</span></span>
     </div>
-    ${item.url ? `<video class="detail-preview" src="${item.url}" muted autoplay loop playsinline></video>` : ''}
-    ${item.bound ? `<button class="detail-del" data-vrma-del="${escapeHtml(item.action)}" type="button">解绑</button>` : ''}
-  `
-  detail.hidden = false
-
-  const cardRight = rect.right - container.left
-  const cardTop = rect.top - container.top
-  const left = Math.min(cardRight + 12, container.width - 300 - 16)
-  const top = Math.max(0, Math.min(cardTop, container.height - detail.offsetHeight - 16))
-  detail.style.left = `${left}px`
-  detail.style.top = `${top}px`
-}
-
-async function handleVRMAClick(event: MouseEvent) {
-  const delBtn = (event.target as HTMLElement).closest<HTMLElement>('[data-v}
+    ${item.url ? `<video class="detail-preview" src="${item.url}
