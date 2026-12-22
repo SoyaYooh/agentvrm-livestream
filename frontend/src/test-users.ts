@@ -69,6 +69,7 @@ function updateUserInfo() {
 
   if (!userIdInput || !userNameInput || !commentInput) return
 
+  // 使用角色预设的用户信息
   userIdInput.value = role.user_id
   userNameInput.value = role.user_name
   commentInput.value = role.sample_comment
@@ -143,6 +144,7 @@ async function sendTestEvent() {
     event_type: eventType,
   }
 
+  // 根据事件类型添加额外参数
   if (eventType === 'comment') {
     const comment = (($('#testComment') as HTMLTextAreaElement | null)?.value || '').trim()
     if (!comment) {
@@ -179,28 +181,8 @@ async function sendTestEvent() {
         state.className = blocked ? 'result err' : 'result ok'
       }
 
+      // 添加到日志
       const role = testRoles.find((r) => r.key === selectedRole)
       const detail = eventType === 'comment' ? payload.content as string
         : eventType === 'gift' ? `${payload.gift_name} × ${payload.gift_count}`
-        : eventType === 'like' ? `${payload.like_count} 次`
-        : '-'
-      testEventLog.unshift({
-        time: new Date().toLocaleTimeString(),
-        role: role?.label || selectedRole,
-        name: userName,
-        event: EVENT_LABELS[eventType] || eventType,
-        detail,
-        blocked,
-      })
-      if (testEventLog.length > 20) testEventLog.pop()
-      renderEventLog()
-
-      showToast(blocked ? '事件已被拦截' : '事件已发送', blocked ? 'err' : 'ok')
-    } else {
-      if (state) {
-        state.textContent = data.error || '发送失败'
-        state.className = 'result err'
-      }
-      showToast('发送失败', 'err')
-    }
-  } catch}
+}

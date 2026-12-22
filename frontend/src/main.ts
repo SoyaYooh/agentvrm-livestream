@@ -316,6 +316,8 @@ for (const qa of quickActions) {
 }
 
 // ---------------- 单 WebSocket：一个主控页连服务，其余页面通过广播共享 ----------------
+// 主控页负责建立唯一的 WebSocket，收到消息后广播给同源其他页面；
+// 主控页关闭或卡死时，从属页在心跳超时后自动接管。
 const OWNER_KEY = 'xiaoxing_ws_owner'
 const OWNER_TTL = 7000
 const myTabId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -426,7 +428,7 @@ function connect() {
       return
     }
     handleMessage(msg)
-    if (channel) channel.postMessage(msg)
+    if (channel) channel.postMessage(msg) // 转发给从属页面
   }
 }
 
@@ -450,10 +452,12 @@ function handleMessage(msg: any) {
       avatar.playAction(msg.action as ActionName)
       break
     case 'speak': {
+      // 支持新的 actions 数组和旧的 action 字段
       let bodyAction = 'talk'
       let faceAction: string | null = null
       
       if (msg.actions && Array.isArray(msg.actions) && msg.actions.length > 0) {
+        // 从 actions 数组中分离肢体动作和表情动作
         for (const a of msg.actions) {
           if (a.startsWith('emo_') || a.startsWith('emotion_')) {
             faceAction = a
@@ -462,11 +466,13 @@ function handleMessage(msg: any) {
           }
         }
       } else if (msg.action) {
+        // 兼容旧的单动作格式
         bodyAction = msg.action === 'talk' ? 'talk' : msg.action
       }
       
       avatar.setEmotion(msg.emotion as Emotion)
       avatar.playAction(bodyAction as ActionName)
+      // 如果有表情动作，叠加设置（如果有对应的表情处理）
       if (faceAction) {
         console.log(`[动作] 肢体: ${bodyAction}, 表情: ${faceAction}`)
       }
@@ -478,6 +484,7 @@ function handleMessage(msg: any) {
           onEnd: () => hideCaptionLater(600),
         })
       } else {
+        // 无音频（TTS 失败/未解锁）：用模拟口型 + 定时字幕
         const dur = Math.max(1800, msg.text.length * 190)
         simUntil = performance.now() + dur
         hideCaptionLater(dur + 300)
@@ -485,6 +492,7 @@ function handleMessage(msg: any) {
       break
     }
     case 'narrative': {
+      // 主动叙事状态：被打断时立刻停掉正在播放的故事音频
       if (msg.state === 'interrupt') player.stopAll()
       break
     }
