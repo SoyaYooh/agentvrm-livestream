@@ -1,0 +1,398 @@
+:root {
+  --bg1: #150c2e;
+  --bg2: #07050f;
+  --accent: #7c6cf5;
+  --pink: #ff6ec7;
+  --cyan: #6ee7ff;
+  --text: #ece9ff;
+  --muted: #a49fc4;
+  --glass: rgba(255, 255, 255, 0.06);
+  --stroke: rgba(255, 255, 255, 0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background:
+    radial-gradient(1200px 800px at 70% 10%, #2a1a5e 0%, transparent 55%),
+    radial-gradient(900px 700px at 20% 90%, #3a1046 0%, transparent 50%),
+    linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud > * { pointer-events: auto; }
+
+/* 顶栏 */
+.topbar {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.brand .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--pink), var(--accent));
+  box-shadow: 0 0 14px var(--pink);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.8); opacity: 0.6; }
+}
+
+.status { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.pill {
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(12px);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill--ok { color: #7cf5b0; border-color: rgba(124, 245, 176, 0.4); }
+.pill--wait { color: #ffd479; border-color: rgba(255, 212, 121, 0.4); }
+.pill--bad { color: #ff8080; border-color: rgba(255, 128, 128, 0.4); }
+
+/* AI 标识（合规） */
+.ai-badge {
+  position: absolute;
+  top: 68px;
+  right: 24px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  color: #ffe6a3;
+  background: rgba(255, 200, 80, 0.1);
+  border: 1px solid rgba(255, 200, 80, 0.35);
+}
+
+/* 事件流 */
+.feed-wrap {
+  position: absolute;
+  left: 24px;
+  top: 88px;
+  width: 280px;
+  max-height: 46vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feed-title {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 4px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+}
+
+.feed::-webkit-scrollbar { width: 4px; }
+.feed::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 4px; }
+
+.feed-item {
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--glass);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(10px);
+  animation: slideIn 0.28s ease;
+  word-break: break-all;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.feed-item .who { color: var(--cyan); font-weight: 600; }
+.feed-item .tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-right: 6px; }
+.tag--comment { background: rgba(110, 231, 255, 0.15); color: var(--cyan); }
+.tag--gift { background: rgba(255, 110, 199, 0.18); color: var(--pink); }
+.tag--follow { background: rgba(124, 245, 176, 0.15); color: #7cf5b0; }
+.tag--like { background: rgba(255, 212, 121, 0.15); color: #ffd479; }
+.tag--other { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+.feed-item--skip { opacity: 0.45; }
+
+/* 点歌：当前歌曲与等待歌单 */
+.music-panel {
+  position: absolute;
+  top: 108px;
+  right: 24px;
+  width: 270px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 110, 199, 0.28);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(35, 13, 48, 0.78), rgba(10, 8, 28, 0.62));
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.music-kicker { color: var(--pink); font-size: 11px; letter-spacing: 2px; }
+.music-title { margin-top: 8px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.music-meta { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.music-queue-title { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--stroke); color: var(--muted); font-size: 11px; letter-spacing: 1px; }
+.music-queue { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.music-queue-item { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-queue-item span { color: var(--pink); margin-right: 7px; }
+
+.lyric-box {
+  position: absolute;
+  left: 50%;
+  bottom: 205px;
+  transform: translateX(-50%);
+  width: min(760px, 64vw);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.85);
+}
+.lyric-current { font-size: clamp(22px, 2.2vw, 34px); font-weight: 700; line-height: 1.45; color: #fff; }
+.lyric-next { margin-top: 8px; color: rgba(236, 233, 255, 0.58); font-size: 15px; line-height: 1.4; }
+.music-active .caption { bottom: 118px; }
+
+/* 字幕 */
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: 210px;
+  transform: translate(-50%, 12px);
+  max-width: min(680px, 70vw);
+  padding: 12px 22px;
+  font-size: 19px;
+  line-height: 1.55;
+  text-align: center;
+  border-radius: 16px;
+  background: rgba(10, 6, 24, 0.55);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
+}
+
+.caption.show { opacity: 1; transform: translate(-50%, 0); }
+
+.caption-skill {
+  display: block;
+  margin-top: 7px;
+  font-size: 0.8125rem;
+  letter-spacing: 0.3px;
+  color: var(--muted);
+}
+
+.caption-skill:empty { display: none; }
+
+/* 直播覆盖层：融入场景的广播风格提示 */
+.broadcast-overlay {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  animation: broadcastFadeIn 1.2s ease-out;
+}
+
+@keyframes broadcastFadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.broadcast-tip {
+  align-self: flex-start;
+  padding: 10px 20px;
+  border-radius: 14px 14px 14px 4px;
+  background: linear-gradient(135deg, rgba(124, 108, 245, 0.22), rgba(255, 110, 199, 0.16));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px);
+  font-size: 14px;
+  color: var(--text);
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  animation: tipPulse 4s ease-in-out infinite;
+}
+
+@keyframes tipPulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+
+.broadcast-tip-text {
+  display: inline-block;
+  animation: tipFade 12s ease-in-out infinite;
+}
+
+@keyframes tipFade {
+  0%, 20% { opacity: 1; transform: translateY(0); }
+  25%, 30% { opacity: 0; transform: translateY(-6px); }
+  35%, 55% { opacity: 1; transform: translateY(0); }
+  60%, 65% { opacity: 0; transform: translateY(-6px); }
+  70%, 90% { opacity: 1; transform: translateY(0); }
+  95%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+
+.broadcast-follow {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 110, 199, 0.18), rgba(124, 108, 245, 0.14));
+  border: 1px solid rgba(255, 110, 199, 0.25);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.broadcast-follow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pink);
+  box-shadow: 0 0 8px var(--pink);
+  animation: pulse 2s infinite;
+}
+
+@media (max-width: 820px) {
+  .broadcast-overlay {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+  .broadcast-tip { font-size: 13px; padding: 8px 14px; }
+  .broadcast-follow { font-size: 11px; }
+}
+
+/* 测试面板 */
+.panel {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(720px, 92vw);
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(12, 8, 28, 0.6);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-title {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--muted);
+}
+
+.row { display: flex; gap: 8px; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+
+input#msg {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--stroke);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+input#msg:focus { border-color: var(--accent); }
+
+button {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--stroke);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+button:hover {
+  background: rgba(124, 108, 245, 0.28);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+button:active { transform: translateY(0); }
+
+#send {
+  background: linear-gradient(135deg, var(--accent), var(--pink));
+  border: none;
+  font-weight: 600;
+}
+
+#send:hover { opacity: 0.92; }
+
+.quick-btn--gift { border-color: rgba(255, 110, 199, 0.4); }
+.quick-btn--follow { border-color: rgba(124, 245, 176, 0.4); }
+
+@media (max-width: 820px) {
+  .feed-wrap, .music-panel { display: none; }
+  .lyric-box { width: 90vw; bottom: 240px; }
+  .lyric-current { font-size: 22px; }
+  .caption, .music-active .caption { bottom: 165px; font-size: 16px; }
+}
